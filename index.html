@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Building Ledger</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ledger">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#0f4c5c">
+<style>
+:root{--bg:#f3f5f6;--card:#fff;--ink:#14212b;--mute:#667785;--line:#e2e7ea;--acc:#0f4c5c;--acc-ink:#fff;--good:#18794a;--good-bg:#e4f4ea;--bad:#b83a2c;--bad-bg:#fbe9e6;--warn:#8a5a00;--warn-bg:#fff3d6;--fut:#eef1f3}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1317;--card:#161f25;--ink:#e8eef2;--mute:#8da0ad;--line:#25323b;--acc:#4fb3c8;--acc-ink:#06242c;--good:#58c58a;--good-bg:#12301f;--bad:#f08a7c;--bad-bg:#3a1b17;--warn:#f0c15c;--warn-bg:#352a0e;--fut:#1b262d}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{padding-top:env(safe-area-inset-top);padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header{padding:14px 18px 6px}
+header h1{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0;font-weight:600}
+main{padding:6px 14px 20px;max-width:720px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:10px 0}
+.hero{background:var(--acc);color:var(--acc-ink);border:none}
+.hero .lbl{opacity:.8;font-size:13px}
+.hero .big{font-size:40px;font-weight:700;letter-spacing:-.02em;margin:2px 0 6px}
+.hero .sub{font-size:13px;opacity:.85}
+.row{display:flex;gap:10px;align-items:center}
+.row.sb{justify-content:space-between}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat .lbl{font-size:12px;color:var(--mute)}
+.stat .val{font-size:22px;font-weight:650}
+.in{color:var(--good)}.out{color:var(--bad)}
+h2{font-size:15px;margin:0 0 8px}
+.mute{color:var(--mute)}.small{font-size:13px}
+.banner{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:12px 14px;margin:10px 0;font-size:14px}
+.list .item{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--line);cursor:pointer}
+.list .item:first-child{border-top:none}
+.item .d{min-width:0}
+.item .t{font-weight:550;overflow-wrap:anywhere}
+.item .m{font-size:12px;color:var(--mute)}
+.item .a{text-align:right;white-space:nowrap;font-weight:650}
+.item .b{font-size:11px;color:var(--mute);font-weight:400}
+.chip{display:inline-block;font-size:11px;padding:1px 8px;border-radius:99px;background:var(--fut);color:var(--mute);margin-right:6px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:20}
+nav button{flex:1;background:none;border:0;color:var(--mute);font:inherit;font-size:11px;padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav button.on{color:var(--acc)}
+.fab{position:fixed;right:18px;bottom:calc(78px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;background:var(--acc);color:var(--acc-ink);border:0;font-size:30px;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.28);z-index:21}
+.btn{background:var(--acc);color:var(--acc-ink);border:0;border-radius:12px;padding:13px 16px;font:inherit;font-weight:600;width:100%}
+.btn.sec{background:var(--fut);color:var(--ink)}
+.btn.dng{background:var(--bad-bg);color:var(--bad)}
+.btn+.btn{margin-top:8px}
+label{display:block;font-size:12px;color:var(--mute);margin:12px 0 4px}
+input,select{width:100%;font:inherit;font-size:16px;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);appearance:none;-webkit-appearance:none}
+input[type=checkbox]{width:auto;margin-right:8px}
+.chk{display:flex;align-items:center;margin-top:14px;font-size:14px;color:var(--ink)}
+.seg{display:flex;background:var(--fut);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:none;color:var(--mute);font:inherit;font-weight:600;padding:9px 0;border-radius:10px}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:40;align-items:flex-end;justify-content:center}
+#ov.show{display:flex}
+#sheet{background:var(--card);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+#sheet h3{margin:0 0 4px;font-size:18px}
+.warn{color:var(--bad);font-size:13px;margin-top:8px}
+.hint{color:var(--mute);font-size:13px;margin-top:8px}
+.gwrap{overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+table.g{border-collapse:separate;border-spacing:0;font-size:12px}
+.g th,.g td{padding:0;text-align:center;border-bottom:1px solid var(--line)}
+.g th{position:sticky;top:0;background:var(--card);z-index:2;font-weight:600;color:var(--mute);padding:8px 2px;min-width:46px}
+.g th.cur{color:var(--acc)}
+.g td.nm,.g th.nm{position:sticky;left:0;background:var(--card);z-index:3;text-align:left;min-width:128px;max-width:128px;padding:7px 10px;border-right:1px solid var(--line)}
+.g th.nm{z-index:4}
+.nm .f{font-size:10px;color:var(--mute)}
+.nm .o{font-size:10px;color:var(--bad);font-weight:600}
+.cell{display:block;width:100%;height:42px;border:0;background:none;font:inherit;font-size:15px}
+.g td.p{background:var(--good-bg)}.g td.d{background:var(--bad-bg)}.g td.f{background:var(--fut)}
+.cell.p{color:var(--good)}.cell.d{color:var(--bad)}.cell.f{color:var(--mute)}
+.empty{text-align:center;color:var(--mute);padding:28px 10px}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0}
+.toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:99px;font-size:14px;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:.95}
+</style>
+</head>
+<body>
+<header><h1 id="ttl">Building Ledger</h1></header>
+<main id="view"></main>
+<button class="fab" id="fab" data-act="add" aria-label="Add">+</button>
+<nav id="nav"></nav>
+<div id="ov"><div id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="file" accept="application/json,.json" hidden>
+
+<script>
+'use strict';
+/* ---------- constants & helpers ---------- */
+const KEY='bl_data_v1', KEY2='bl_data_prev';
+const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const CATS={
+  apartment:{label:'Apartment payment',kind:'in'},
+  apt_lump:{label:'Apartments (history)',kind:'in'},
+  other_in:{label:'Other income',kind:'in'},
+  generator:{label:'Generator',kind:'out'},
+  edl:{label:'EDL',kind:'out'},
+  stairs:{label:'Stairs cleaning',kind:'out'},
+  elevator:{label:'Elevator',kind:'out'},
+  maintenance:{label:'Maintenance',kind:'out'},
+  other:{label:'Other',kind:'out'}
+};
+const EXP_CATS=['generator','edl','stairs','elevator','maintenance','other'];
+const $=s=>document.querySelector(s);
+const pad=n=>String(n).padStart(2,'0');
+const r2=n=>Math.round(n*100)/100;
+function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function today(){const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function curYM(){return today().slice(0,7);}
+function addM(ym,n){let [y,m]=ym.split('-').map(Number);m+=n-1;y+=Math.floor(m/12);m=((m%12)+12)%12;return y+'-'+pad(m+1);}
+function mLong(ym){const [y,m]=ym.split('-');return MN[m-1]+' '+y;}
+function mShort(ym){const [y,m]=ym.split('-');return MN[m-1].slice(0,3);}
+function fmtDate(d){const [y,m,dd]=d.split('-');return (+dd)+' '+MN[m-1].slice(0,3)+' '+y;}
+function range(a,b){const r=[];let x=a;while(x<=b&&r.length<240){r.push(x);x=addM(x,1);}return r;}
+function money(n){n=r2(n);const s=Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:Number.isInteger(n)?0:2,maximumFractionDigits:2});return (n<0?'-':'')+'$'+s;}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+function daysSince(d){return Math.floor((new Date(today())-new Date(d))/86400000);}
+
+/* ---------- state ---------- */
+let S=null, tab='home', flt={month:'all',cat:'all'}, persisted=null;
+function load(){
+  for(const k of [KEY,KEY2]){try{const t=localStorage.getItem(k);if(t){const o=JSON.parse(t);if(valid(o))return o;}}catch(e){}}
+  return null;
+}
+function valid(o){return o&&o.app==='building-ledger'&&o.settings&&Array.isArray(o.apartments)&&Array.isArray(o.entries)&&o.paid&&typeof o.paid==='object';}
+function save(){
+  try{const prev=localStorage.getItem(KEY);if(prev)localStorage.setItem(KEY2,prev);localStorage.setItem(KEY,JSON.stringify(S));return true;}
+  catch(e){toast('Could not save - storage problem!');return false;}
+}
+function newState(){return {app:'building-ledger',version:1,settings:{title:'My Building',openingBalance:0,openingDate:today(),fee:20,gridStart:curYM(),lastBackup:null},apartments:[],entries:[],paid:{},nextSeq:1};}
+
+/* ---------- computations ---------- */
+function sortedEntries(){return [...S.entries].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.seq-b.seq);}
+function balance(){return r2(S.settings.openingBalance+S.entries.reduce((t,e)=>t+(e.kind==='in'?e.amount:-e.amount),0));}
+function monthTotals(ym){let i=0,o=0;for(const e of S.entries){if(e.date.slice(0,7)===ym){if(e.kind==='in')i+=e.amount;else o+=e.amount;}}return {i:r2(i),o:r2(o)};}
+function aptById(id){return S.apartments.find(a=>a.id===id);}
+function aptName(a){return a?a.name:'(removed)';}
+function pkey(a,m){return a+'|'+m;}
+function isPaid(a,m){return !!S.paid[pkey(a,m)];}
+function gridMonths(){
+  let last=addM(curYM(),3);
+  for(const k in S.paid){const m=k.split('|')[1];if(m>last)last=m;}
+  return range(S.settings.gridStart,last);
+}
+function owedMonths(aptId){const out=[];for(const m of range(S.settings.gridStart,curYM())){if(!isPaid(aptId,m))out.push(m);}return out;}
+
+/* ---------- mutations ---------- */
+function addEntry(o){const e=Object.assign({id:uid(),seq:S.nextSeq++},o);S.entries.push(e);return e;}
+function payApt(aptId,month,date,counted){
+  const a=aptById(aptId);let entryId=null;
+  if(counted){const e=addEntry({date,kind:'in',cat:'apartment',aptId,month,desc:aptName(a)+' - '+mLong(month),amount:S.settings.fee,covers:null});entryId=e.id;}
+  S.paid[pkey(aptId,month)]={date,entryId};
+}
+function removeEntry(id){
+  const i=S.entries.findIndex(e=>e.id===id);if(i<0)return;
+  S.entries.splice(i,1);
+  for(const k in S.paid){if(S.paid[k].entryId===id)delete S.paid[k];}
+}
+
+/* ---------- UI plumbing ---------- */
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2200);}
+function openSheet(html){$('#sheet').innerHTML=html;$('#ov').classList.add('show');$('#sheet').scrollTop=0;}
+function closeSheet(){$('#ov').classList.remove('show');$('#sheet').innerHTML='';}
+$('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeSheet();});
+const ICONS={
+  home:'<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>',
+  grid:'<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>',
+  ledger:'<svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>',
+  settings:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14 3h-4l-.4 2.7a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2L10 21h4l.4-2.7a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/></svg>'
+};
+function renderNav(){
+  const t=[['home','Home'],['grid','Apartments'],['ledger','Ledger'],['settings','Settings']];
+  $('#nav').innerHTML=t.map(([k,l])=>`<button data-act="tab" data-tab="${k}" class="${tab===k?'on':''}">${ICONS[k==='grid'?'grid':k]}<span>${l}</span></button>`).join('');
+}
+function render(){
+  if(!S){renderOnboarding();return;}
+  $('#ttl').textContent=S.settings.title||'Building Ledger';
+  $('#fab').style.display=(tab==='settings')?'none':'block';
+  renderNav();
+  const v={home:viewHome,grid:viewGrid,ledger:viewLedger,settings:viewSettings}[tab];
+  $('#view').innerHTML=v();
+  if(tab==='grid'){const w=$('.gwrap');const c=$('.g th.cur');if(w&&c){w.scrollLeft=Math.max(0,c.offsetLeft-w.clientWidth/2+30);}}
+  if(tab==='settings')bindSettings();
+}
+function renderOnboarding(){
+  $('#fab').style.display='none';$('#nav').innerHTML='';
+  $('#view').innerHTML=`<div class="card"><h2>Welcome</h2><p class="mute">No data on this phone yet. If you have your import or backup file, load it. Otherwise start empty.</p>
+  <button class="btn" data-act="restore">Load import / backup file</button>
+  <button class="btn sec" data-act="startempty">Start empty</button></div>`;
+}
+
+/* ---------- views ---------- */
+function entryRow(e,bal){
+  const c=CATS[e.cat]||{label:e.cat};
+  const sign=e.kind==='in'?'+':'-';
+  return `<div class="item" data-act="edit" data-id="${esc(e.id)}"><div class="d"><div class="t">${esc(e.desc)}</div><div class="m"><span class="chip">${esc(c.label)}</span>${fmtDate(e.date)}</div></div><div class="a ${e.kind==='in'?'in':'out'}">${sign}${money(e.amount).replace('-','')}${bal!=null?`<div class="b">bal ${money(bal)}</div>`:''}</div></div>`;
+}
+function viewHome(){
+  const b=balance(),cm=curYM(),t=monthTotals(cm);
+  const unpaid=S.apartments.filter(a=>!isPaid(a.id,cm));
+  const overdue=S.apartments.reduce((n,a)=>n+owedMonths(a.id).length,0);
+  const lb=S.settings.lastBackup;
+  let ban='';
+  if(!lb)ban=`<div class="banner">No backup yet. Save one now so your data is safe if the phone is lost or reset. <a href="#" data-act="backup" style="color:inherit;font-weight:700">Save backup</a></div>`;
+  else if(daysSince(lb)>30)ban=`<div class="banner">Last backup was ${daysSince(lb)} days ago. <a href="#" data-act="backup" style="color:inherit;font-weight:700">Save backup</a></div>`;
+  const rec=sortedEntries().slice(-6).reverse();
+  return `
+  <div class="card hero"><div class="lbl">Current balance</div><div class="big">${money(b)}</div><div class="sub">Opening ${money(S.settings.openingBalance)} on ${fmtDate(S.settings.openingDate)}</div></div>
+  ${ban}
+  <div class="card"><h2>${mLong(cm)}</h2><div class="grid2">
+    <div class="stat"><div class="lbl">Received</div><div class="val in">${money(t.i)}</div></div>
+    <div class="stat"><div class="lbl">Spent</div><div class="val out">${money(t.o)}</div></div></div></div>
+  <div class="card"><div class="row sb"><h2>Not paid for ${mShort(cm)}</h2><span class="small mute">${unpaid.length} of ${S.apartments.length}</span></div>
+    ${unpaid.length?unpaid.map(a=>`<div class="row sb" style="padding:7px 0;border-top:1px solid var(--line)"><span>${esc(a.name)} <span class="mute small">${esc(a.floor)}</span></span><button class="chip" style="border:0;color:var(--acc);cursor:pointer" data-act="cell" data-apt="${a.id}" data-m="${cm}">Record</button></div>`).join(''):'<div class="mute">Everyone has paid this month.</div>'}
+    ${overdue>0?`<div class="hint">${overdue} unpaid apartment-month${overdue>1?'s':''} in total since ${mLong(S.settings.gridStart)}. See Apartments.</div>`:''}</div>
+  <div class="card"><h2>Recent</h2><div class="list">${rec.length?rec.map(e=>entryRow(e)).join(''):'<div class="empty">No entries yet</div>'}</div></div>
+  <div class="small mute" style="text-align:center;margin-top:8px">${lb?'Last backup: '+fmtDate(lb):'Not backed up yet'}</div>`;
+}
+function viewGrid(){
+  if(!S.apartments.length)return '<div class="card empty">No apartments yet. Add them in Settings.</div>';
+  const ms=gridMonths(),cm=curYM();
+  const head=ms.map(m=>`<th class="${m===cm?'cur':''}">${mShort(m)}<div style="font-weight:400;font-size:10px">${m.slice(2,4)}</div></th>`).join('');
+  const rows=S.apartments.map(a=>{
+    const ow=owedMonths(a.id).length;
+    const cells=ms.map(m=>{
+      const p=isPaid(a.id,m);const cls=p?'p':(m<=cm?'d':'f');
+      return `<td class="${cls}"><button class="cell ${cls}" data-act="cell" data-apt="${a.id}" data-m="${m}">${p?'&#10003;':(m<=cm?'&middot;':'')}</button></td>`;
+    }).join('');
+    return `<tr><td class="nm"><div>${esc(a.name)}</div><div class="f">${esc(a.floor)}</div>${ow?`<div class="o">owes ${ow} mo = ${money(ow*S.settings.fee)}</div>`:''}</td>${cells}</tr>`;
+  }).join('');
+  const foot=ms.map(m=>{const n=S.apartments.filter(a=>isPaid(a.id,m)).length;return `<td style="padding:6px 0;color:var(--mute)">${n}/${S.apartments.length}</td>`;}).join('');
+  return `<div class="gwrap"><table class="g"><thead><tr><th class="nm">Apartment</th>${head}</tr></thead><tbody>${rows}<tr><td class="nm" style="color:var(--mute)">Paid</td>${foot}</tr></tbody></table></div>
+  <div class="hint">Tap a cell to record or change a payment. Green = paid, red = due, grey = future. Fee: ${money(S.settings.fee)} per apartment per month.</div>`;
+}
+function viewLedger(){
+  const all=sortedEntries();let bal=S.settings.openingBalance;
+  const withBal=all.map(e=>{bal=r2(bal+(e.kind==='in'?e.amount:-e.amount));return {e,bal};});
+  const months=[...new Set(all.map(e=>e.date.slice(0,7)))].sort().reverse();
+  let list=withBal.filter(x=>(flt.month==='all'||x.e.date.slice(0,7)===flt.month)&&(flt.cat==='all'||x.e.cat===flt.cat));
+  const ti=r2(list.filter(x=>x.e.kind==='in').reduce((t,x)=>t+x.e.amount,0)),to=r2(list.filter(x=>x.e.kind==='out').reduce((t,x)=>t+x.e.amount,0));
+  list=list.reverse();
+  return `<div class="filters">
+    <select id="fm"><option value="all">All months</option>${months.map(m=>`<option value="${m}" ${flt.month===m?'selected':''}>${mLong(m)}</option>`).join('')}</select>
+    <select id="fc"><option value="all">All categories</option>${Object.keys(CATS).filter(k=>all.some(e=>e.cat===k)).map(k=>`<option value="${k}" ${flt.cat===k?'selected':''}>${CATS[k].label}</option>`).join('')}</select></div>
+  <div class="card"><div class="grid2"><div class="stat"><div class="lbl">In</div><div class="val in">${money(ti)}</div></div><div class="stat"><div class="lbl">Out</div><div class="val out">${money(to)}</div></div></div></div>
+  <div class="card"><div class="list">${list.length?list.map(x=>entryRow(x.e,x.bal)).join(''):'<div class="empty">Nothing here</div>'}</div></div>`;
+}
+function viewSettings(){
+  const s=S.settings;
+  const aps=S.apartments.map(a=>`<div class="item" data-act="editapt" data-id="${a.id}"><div class="d"><div class="t">${esc(a.name)}</div><div class="m">${esc(a.floor)}</div></div><div class="a mute">Edit</div></div>`).join('');
+  const per=persisted===true?'Protected by the browser':persisted===false?'Not protected (normal browser storage)':'Unknown';
+  return `<div class="card"><h2>Building</h2>
+    <label>Name shown at the top and on reports</label><input id="s-title" value="${esc(s.title)}">
+    <label>Monthly fee per apartment (USD)</label><input id="s-fee" type="number" inputmode="decimal" value="${s.fee}">
+    <label>Opening balance (USD)</label><input id="s-ob" type="number" inputmode="decimal" value="${s.openingBalance}">
+    <label>Opening balance date</label><input id="s-od" type="date" value="${esc(s.openingDate)}">
+    <label>Apartment grid starts at</label><select id="s-gs">${range(addM(curYM(),-60),curYM()).map(m=>`<option value="${m}" ${s.gridStart===m?'selected':''}>${mLong(m)}</option>`).join('')}</select>
+    <div class="hint">Changes save automatically.</div></div>
+  <div class="card"><h2>Apartments</h2><div class="list">${aps}</div><button class="btn sec" style="margin-top:10px" data-act="addapt">Add apartment</button></div>
+  <div class="card"><h2>Backup</h2>
+    <p class="small mute" style="margin-top:0">Your data lives only on this phone. A backup file is your safety net: save it to the Files app or iCloud Drive.</p>
+    <button class="btn" data-act="backup">Save backup file</button>
+    <button class="btn sec" data-act="restore">Restore from file</button>
+    <div class="hint">${s.lastBackup?'Last backup: '+fmtDate(s.lastBackup):'No backup saved yet'} &middot; Storage: ${per}</div></div>`;
+}
+function bindSettings(){
+  const sv=()=>{save();$('#ttl').textContent=S.settings.title;};
+  $('#s-title').oninput=e=>{S.settings.title=e.target.value;sv();};
+  $('#s-fee').onchange=e=>{const v=parseFloat(e.target.value);if(v>=0){S.settings.fee=v;sv();}};
+  $('#s-ob').onchange=e=>{const v=parseFloat(e.target.value);if(!isNaN(v)){S.settings.openingBalance=v;sv();}};
+  $('#s-od').onchange=e=>{if(e.target.value){S.settings.openingDate=e.target.value;sv();}};
+  $('#s-gs').onchange=e=>{S.settings.gridStart=e.target.value;sv();};
+}
+
+/* ---------- add sheet ---------- */
+function monthOpts(sel,from,to){return range(from||S.settings.gridStart,to||addM(curYM(),12)).map(m=>`<option value="${m}" ${m===sel?'selected':''}>${mLong(m)}</option>`).join('');}
+function openAdd(mode){
+  mode=mode||'out';
+  const seg=`<div class="seg" style="margin:10px 0 4px">${[['out','Expense'],['apt','Apartment payment'],['in','Other income']].map(([k,l])=>`<button data-act="addmode" data-mode="${k}" class="${mode===k?'on':''}">${l}</button>`).join('')}</div>`;
+  if(mode==='out')return openAddOut(seg);
+  if(mode==='apt')return openAddApt(seg);
+  return openAddIn(seg);
+}
+function genDesc(cov){return 'Generator Invoice '+MN[+cov.slice(5)-1];}
+function openAddOut(seg){
+  openSheet(`<h3>Add</h3>${seg}
+   <label>Category</label><select id="f-cat">${EXP_CATS.map(k=>`<option value="${k}">${CATS[k].label}</option>`).join('')}</select>
+   <label>Date paid</label><input id="f-date" type="date" value="${today()}">
+   <div id="f-covw"><label>Generator invoice is for</label><select id="f-cov">${monthOpts(addM(curYM(),-1),addM(S.settings.gridStart,-1),addM(curYM(),1))}</select></div>
+   <label>Description</label><input id="f-desc" value="">
+   <label>Amount (USD)</label><input id="f-amt" type="number" inputmode="decimal" placeholder="0">
+   <div class="warn" id="f-err"></div>
+   <button class="btn" id="f-save" style="margin-top:14px">Save expense</button>`);
+  let touched=false;
+  const cat=$('#f-cat'),desc=$('#f-desc'),cov=$('#f-cov');
+  const auto=()=>{
+    $('#f-covw').style.display=cat.value==='generator'?'block':'none';
+    if(touched)return;
+    desc.value=cat.value==='generator'?genDesc(cov.value):cat.value==='stairs'?'Stairs cleaning':cat.value==='edl'?'EDL':'';
+  };
+  desc.oninput=()=>{touched=true;};
+  cat.onchange=auto;cov.onchange=auto;auto();
+  $('#f-save').onclick=()=>{
+    const amt=parseFloat($('#f-amt').value),date=$('#f-date').value;
+    if(!(amt>0)){$('#f-err').textContent='Enter an amount above 0.';return;}
+    if(!date){$('#f-err').textContent='Pick a date.';return;}
+    addEntry({date,kind:'out',cat:cat.value,desc:desc.value.trim()||CATS[cat.value].label,amount:r2(amt),covers:cat.value==='generator'?cov.value:null});
+    save();closeSheet();render();toast('Expense saved');
+  };
+}
+function openAddIn(seg){
+  openSheet(`<h3>Add</h3>${seg}
+   <label>Description</label><input id="f-desc" placeholder="e.g. Refund, donation">
+   <label>Date</label><input id="f-date" type="date" value="${today()}">
+   <label>Amount (USD)</label><input id="f-amt" type="number" inputmode="decimal" placeholder="0">
+   <div class="warn" id="f-err"></div>
+   <button class="btn" id="f-save" style="margin-top:14px">Save income</button>`);
+  $('#f-save').onclick=()=>{
+    const amt=parseFloat($('#f-amt').value),date=$('#f-date').value,d=$('#f-desc').value.trim();
+    if(!d){$('#f-err').textContent='Add a description.';return;}
+    if(!(amt>0)){$('#f-err').textContent='Enter an amount above 0.';return;}
+    addEntry({date,kind:'in',cat:'other_in',desc:d,amount:r2(amt),covers:null});
+    save();closeSheet();render();toast('Income saved');
+  };
+}
+function nextUnpaid(aptId){let m=curYM();let n=0;while(isPaid(aptId,m)&&n<240){m=addM(m,1);n++;}return m;}
+function openAddApt(seg,preApt,preM){
+  if(!S.apartments.length){openSheet(`<h3>Add</h3>${seg}<div class="empty">Add apartments in Settings first.</div>`);return;}
+  const first=preApt||S.apartments[0].id;
+  openSheet(`<h3>Add</h3>${seg}
+   <label>Apartment</label><select id="f-apt">${S.apartments.map(a=>`<option value="${a.id}" ${a.id===first?'selected':''}>${esc(a.floor)} - ${esc(a.name)}</option>`).join('')}</select>
+   <label>First month being paid</label><select id="f-m"></select>
+   <label>Number of months</label><select id="f-n">${Array.from({length:12},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join('')}</select>
+   <label>Date received</label><input id="f-date" type="date" value="${today()}">
+   <div class="hint" id="f-sum"></div><div class="warn" id="f-err"></div>
+   <button class="btn" id="f-save" style="margin-top:14px">Record payment</button>`);
+  const apt=$('#f-apt'),m=$('#f-m'),n=$('#f-n');
+  const fillM=(sel)=>{m.innerHTML=monthOpts(sel,S.settings.gridStart,addM(curYM(),18));};
+  fillM(preM||nextUnpaid(first));
+  const upd=()=>{
+    const k=+n.value,ms=range(m.value,addM(m.value,k-1)),already=ms.filter(x=>isPaid(apt.value,x));
+    $('#f-sum').textContent=`${k} month${k>1?'s':''} (${mShort(ms[0])} ${ms[0].slice(0,4)}${k>1?' to '+mShort(ms[k-1])+' '+ms[k-1].slice(0,4):''}) = ${money(k*S.settings.fee)}`;
+    $('#f-err').textContent=already.length?'Already paid: '+already.map(x=>mShort(x)+' '+x.slice(2,4)).join(', '):'';
+    $('#f-save').disabled=already.length>0;$('#f-save').style.opacity=already.length?.5:1;
+  };
+  apt.onchange=()=>{fillM(nextUnpaid(apt.value));upd();};m.onchange=upd;n.onchange=upd;upd();
+  $('#f-save').onclick=()=>{
+    const k=+n.value,ms=range(m.value,addM(m.value,k-1)),date=$('#f-date').value;
+    if(!date)return;
+    ms.forEach(x=>payApt(apt.value,x,date,true));
+    save();closeSheet();render();toast(`Recorded ${money(k*S.settings.fee)}`);
+  };
+}
+
+/* ---------- edit entry ---------- */
+function openEdit(id){
+  const e=S.entries.find(x=>x.id===id);if(!e)return;
+  const locked=['apartment','apt_lump','other_in'].includes(e.cat);
+  openSheet(`<h3>Edit entry</h3><div class="mute small">${esc(CATS[e.cat]?CATS[e.cat].label:e.cat)} &middot; ${e.kind==='in'?'income':'expense'}</div>
+   ${locked?'':`<label>Category</label><select id="e-cat">${EXP_CATS.map(k=>`<option value="${k}" ${e.cat===k?'selected':''}>${CATS[k].label}</option>`).join('')}</select>`}
+   <label>Date</label><input id="e-date" type="date" value="${esc(e.date)}">
+   <label>Description</label><input id="e-desc" value="${esc(e.desc)}">
+   <label>Amount (USD)</label><input id="e-amt" type="number" inputmode="decimal" value="${e.amount}">
+   <div class="warn" id="e-err"></div>
+   <button class="btn" id="e-save" style="margin-top:14px">Save changes</button>
+   <button class="btn dng" id="e-del">Delete entry</button>`);
+  $('#e-save').onclick=()=>{
+    const amt=parseFloat($('#e-amt').value),date=$('#e-date').value;
+    if(!(amt>0)||!date){$('#e-err').textContent='Check the date and amount.';return;}
+    e.amount=r2(amt);e.date=date;e.desc=$('#e-desc').value.trim()||e.desc;
+    if(!locked)e.cat=$('#e-cat').value;
+    if(e.cat==='apartment'){const k=pkey(e.aptId,e.month);if(S.paid[k])S.paid[k].date=date;}
+    save();closeSheet();render();toast('Saved');
+  };
+  $('#e-del').onclick=()=>{
+    if(!confirm('Delete this entry? This changes the balance.'))return;
+    removeEntry(e.id);save();closeSheet();render();toast('Deleted');
+  };
+}
+
+/* ---------- grid cell ---------- */
+function openCell(aptId,m){
+  const a=aptById(aptId);if(!a)return;
+  const p=S.paid[pkey(aptId,m)];
+  if(p){
+    const e=p.entryId?S.entries.find(x=>x.id===p.entryId):null;
+    openSheet(`<h3>${esc(a.name)}</h3><div class="mute">${mLong(m)} &middot; paid</div>
+     <div class="card" style="margin:14px 0">${e?`Received ${money(e.amount)} on ${fmtDate(e.date)}. It is counted in the balance.`:`Marked as paid on ${fmtDate(p.date)} (history mark, not counted in the balance).`}</div>
+     ${e?`<button class="btn sec" id="c-edit">Edit the cash entry</button>`:''}
+     <button class="btn dng" id="c-un">Mark as unpaid${e?' and delete the cash entry':''}</button>`);
+    if(e)$('#c-edit').onclick=()=>openEdit(e.id);
+    $('#c-un').onclick=()=>{
+      if(!confirm(e?'This also deletes the cash entry and lowers the balance. Continue?':'Mark this month as unpaid?'))return;
+      if(e)removeEntry(e.id);delete S.paid[pkey(aptId,m)];save();closeSheet();render();
+    };
+    return;
+  }
+  openSheet(`<h3>${esc(a.name)}</h3><div class="mute">${mLong(m)} &middot; not paid</div>
+   <label>Date received</label><input id="c-date" type="date" value="${today()}">
+   <label class="chk"><input type="checkbox" id="c-hist">Already counted in the balance (old record, no new cash)</label>
+   <div class="hint">Leave unticked when you just received ${money(S.settings.fee)}. Tick it only to fill in past months that your balance already includes.</div>
+   <button class="btn" id="c-pay" style="margin-top:14px">Mark paid</button>
+   <button class="btn sec" id="c-all">Mark this and all earlier months as paid (old records)</button>`);
+  $('#c-pay').onclick=()=>{
+    const d=$('#c-date').value;if(!d)return;
+    payApt(aptId,m,d,!$('#c-hist').checked);save();closeSheet();render();toast('Saved');
+  };
+  $('#c-all').onclick=()=>{
+    const ms=range(S.settings.gridStart,m).filter(x=>!isPaid(aptId,x));
+    if(!confirm(`Mark ${ms.length} month${ms.length>1?'s':''} as paid for ${a.name} as old records? No money is added to the balance.`))return;
+    ms.forEach(x=>payApt(aptId,x,today(),false));save();closeSheet();render();toast('Done');
+  };
+}
+
+/* ---------- apartments ---------- */
+function openApt(id){
+  const a=id?aptById(id):null;
+  openSheet(`<h3>${a?'Edit apartment':'New apartment'}</h3>
+   <label>Floor / unit</label><input id="a-floor" value="${esc(a?a.floor:'')}" placeholder="e.g. 2nd Floor">
+   <label>Name</label><input id="a-name" value="${esc(a?a.name:'')}">
+   <div class="warn" id="a-err"></div>
+   <button class="btn" id="a-save" style="margin-top:14px">Save</button>
+   ${a?'<button class="btn dng" id="a-del">Remove apartment</button>':''}`);
+  $('#a-save').onclick=()=>{
+    const f=$('#a-floor').value.trim(),n=$('#a-name').value.trim();
+    if(!n){$('#a-err').textContent='Enter a name.';return;}
+    if(a){a.floor=f;a.name=n;}else S.apartments.push({id:'a'+uid(),floor:f,name:n});
+    save();closeSheet();render();
+  };
+  if(a)$('#a-del').onclick=()=>{
+    if(!confirm('Remove this apartment from the grid? Its past cash entries stay in the ledger.'))return;
+    S.apartments=S.apartments.filter(x=>x.id!==a.id);for(const k in S.paid){if(k.startsWith(a.id+'|'))delete S.paid[k];}
+    save();closeSheet();render();
+  };
+}
+
+/* ---------- backup / restore ---------- */
+async function doBackup(){
+  const prev=S.settings.lastBackup;S.settings.lastBackup=today();
+  const name='building-ledger-backup-'+today()+'.json';
+  const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});
+  try{
+    const f=new File([blob],name,{type:'application/json'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});}
+    else{const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);}
+    save();render();toast('Backup saved');
+  }catch(e){S.settings.lastBackup=prev;if(e&&e.name!=='AbortError')toast('Backup failed');}
+}
+$('#file').addEventListener('change',async ev=>{
+  const f=ev.target.files[0];ev.target.value='';if(!f)return;
+  try{
+    const o=JSON.parse(await f.text());
+    if(!valid(o)){alert('This is not a Building Ledger file.');return;}
+    if(S&&!confirm(`Replace everything on this phone with this file (${o.entries.length} entries)?`))return;
+    S=o;if(!S.nextSeq)S.nextSeq=Math.max(0,...S.entries.map(e=>e.seq||0))+1;
+    save();tab='home';render();toast('Data loaded');
+  }catch(e){alert('Could not read this file.');}
+});
+
+/* ---------- events ---------- */
+const actions={
+  tab:t=>{tab=t.dataset.tab;render();window.scrollTo(0,0);},
+  add:()=>openAdd('out'),
+  addmode:t=>openAdd(t.dataset.mode),
+  edit:t=>openEdit(t.dataset.id),
+  cell:t=>{closeSheet();openCell(t.dataset.apt,t.dataset.m);},
+  editapt:t=>openApt(t.dataset.id),
+  addapt:()=>openApt(null),
+  backup:()=>doBackup(),
+  restore:()=>$('#file').click(),
+  startempty:()=>{S=newState();save();render();}
+};
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-act]');if(!t)return;
+  e.preventDefault();const f=actions[t.dataset.act];if(f)f(t);
+});
+document.addEventListener('change',e=>{
+  if(e.target.id==='fm'){flt.month=e.target.value;render();}
+  if(e.target.id==='fc'){flt.cat=e.target.value;render();}
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S&&!$('#ov').classList.contains('show'))render();});
+
+/* ---------- start ---------- */
+S=load();
+if(S&&!S.nextSeq)S.nextSeq=Math.max(0,...S.entries.map(e=>e.seq||0))+1;
+render();
+if(navigator.storage&&navigator.storage.persist){
+  navigator.storage.persist().then(r=>{persisted=r;if(S&&tab==='settings')render();}).catch(()=>{});
+}
+if('serviceWorker' in navigator&&location.protocol!=='file:'){navigator.serviceWorker.register('sw.js').catch(()=>{});}
+</script>
+</body>
+</html>
