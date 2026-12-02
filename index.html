@@ -54,7 +54,7 @@ nav button.on{color:var(--acc)}
 .btn+.btn{margin-top:8px}
 label{display:block;font-size:12px;color:var(--mute);margin:12px 0 4px}
 input,select{width:100%;font:inherit;font-size:16px;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);appearance:none;-webkit-appearance:none}
-input[type=checkbox]{width:auto;margin-right:8px}
+input[type=checkbox]{width:22px;height:22px;flex:none;margin:0 10px 0 0;padding:0;appearance:auto;-webkit-appearance:checkbox;accent-color:var(--acc)}
 .chk{display:flex;align-items:center;margin-top:14px;font-size:14px;color:var(--ink)}
 .seg{display:flex;background:var(--fut);border-radius:12px;padding:3px;gap:3px}
 .seg button{flex:1;border:0;background:none;color:var(--mute);font:inherit;font-weight:600;padding:9px 0;border-radius:10px}
@@ -92,23 +92,18 @@ table.g{border-collapse:separate;border-spacing:0;font-size:12px}
 <div class="toast" id="toast"></div>
 <input type="file" id="file" accept="application/json,.json" hidden>
 
+<script src="report.js"></script>
 <script>
 'use strict';
 /* ---------- constants & helpers ---------- */
 const KEY='bl_data_v1', KEY2='bl_data_prev';
 const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
-const CATS={
-  apartment:{label:'Apartment payment',kind:'in'},
-  apt_lump:{label:'Apartments (history)',kind:'in'},
-  other_in:{label:'Other income',kind:'in'},
-  generator:{label:'Generator',kind:'out'},
-  edl:{label:'EDL',kind:'out'},
-  stairs:{label:'Stairs cleaning',kind:'out'},
-  elevator:{label:'Elevator',kind:'out'},
-  maintenance:{label:'Maintenance',kind:'out'},
-  other:{label:'Other',kind:'out'}
-};
-const EXP_CATS=['generator','edl','stairs','elevator','maintenance','other'];
+const SYS_CATS={apartment:'Apartment payment',apt_lump:'Apartment payments',other_in:'Other income'};
+const LEGACY_CATS={maintenance:'Maintenance'};
+const DEFAULT_CATS=[{id:'generator',label:'Generator'},{id:'edl',label:'EDL'},{id:'stairs',label:'Stairs cleaning'},{id:'elevator',label:'Elevator'},{id:'electrical',label:'Electrical and lighting'},{id:'plumbing',label:'Plumbing and drainage'},{id:'legal',label:'Legal and admin'},{id:'repairs',label:'Building repairs'},{id:'other',label:'Other'}];
+function catLabel(id){if(SYS_CATS[id])return SYS_CATS[id];const c=S&&S.categories&&S.categories.find(x=>x.id===id);if(c)return c.label;if(LEGACY_CATS[id])return LEGACY_CATS[id];return String(id);}
+function expCats(){return S.categories.map(c=>c.id);}
+function ensureCats(o){if(!Array.isArray(o.categories)||!o.categories.length)o.categories=DEFAULT_CATS.map(c=>({id:c.id,label:c.label}));if(!o.categories.some(c=>c.id==='other'))o.categories.push({id:'other',label:'Other'});return o;}
 const $=s=>document.querySelector(s);
 const pad=n=>String(n).padStart(2,'0');
 const r2=n=>Math.round(n*100)/100;
@@ -127,7 +122,7 @@ function daysSince(d){return Math.floor((new Date(today())-new Date(d))/86400000
 /* ---------- state ---------- */
 let S=null, tab='home', flt={month:'all',cat:'all'}, persisted=null;
 function load(){
-  for(const k of [KEY,KEY2]){try{const t=localStorage.getItem(k);if(t){const o=JSON.parse(t);if(valid(o))return o;}}catch(e){}}
+  for(const k of [KEY,KEY2]){try{const t=localStorage.getItem(k);if(t){const o=JSON.parse(t);if(valid(o))return ensureCats(o);}}catch(e){}}
   return null;
 }
 function valid(o){return o&&o.app==='building-ledger'&&o.settings&&Array.isArray(o.apartments)&&Array.isArray(o.entries)&&o.paid&&typeof o.paid==='object';}
@@ -135,10 +130,10 @@ function save(){
   try{const prev=localStorage.getItem(KEY);if(prev)localStorage.setItem(KEY2,prev);localStorage.setItem(KEY,JSON.stringify(S));return true;}
   catch(e){toast('Could not save - storage problem!');return false;}
 }
-function newState(){return {app:'building-ledger',version:1,settings:{title:'My Building',openingBalance:0,openingDate:today(),fee:20,gridStart:curYM(),lastBackup:null},apartments:[],entries:[],paid:{},nextSeq:1};}
+function newState(){return {app:'building-ledger',version:1,settings:{title:'My Building',openingBalance:0,openingDate:today(),fee:20,gridStart:curYM(),lastBackup:null},apartments:[],entries:[],paid:{},nextSeq:1,categories:DEFAULT_CATS.map(c=>({id:c.id,label:c.label}))};}
 
 /* ---------- computations ---------- */
-function sortedEntries(){return [...S.entries].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.seq-b.seq);}
+function sortedEntries(){return [...S.entries].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.kind===b.kind?a.seq-b.seq:(a.kind==='in'?-1:1)));}
 function balance(){return r2(S.settings.openingBalance+S.entries.reduce((t,e)=>t+(e.kind==='in'?e.amount:-e.amount),0));}
 function monthTotals(ym){let i=0,o=0;for(const e of S.entries){if(e.date.slice(0,7)===ym){if(e.kind==='in')i+=e.amount;else o+=e.amount;}}return {i:r2(i),o:r2(o)};}
 function aptById(id){return S.apartments.find(a=>a.id===id);}
@@ -199,7 +194,7 @@ function renderOnboarding(){
 
 /* ---------- views ---------- */
 function entryRow(e,bal){
-  const c=CATS[e.cat]||{label:e.cat};
+  const c={label:catLabel(e.cat)};
   const sign=e.kind==='in'?'+':'-';
   return `<div class="item" data-act="edit" data-id="${esc(e.id)}"><div class="d"><div class="t">${esc(e.desc)}</div><div class="m"><span class="chip">${esc(c.label)}</span>${fmtDate(e.date)}</div></div><div class="a ${e.kind==='in'?'in':'out'}">${sign}${money(e.amount).replace('-','')}${bal!=null?`<div class="b">bal ${money(bal)}</div>`:''}</div></div>`;
 }
@@ -214,6 +209,7 @@ function viewHome(){
   const rec=sortedEntries().slice(-6).reverse();
   return `
   <div class="card hero"><div class="lbl">Current balance</div><div class="big">${money(b)}</div><div class="sub">Opening ${money(S.settings.openingBalance)} on ${fmtDate(S.settings.openingDate)}</div></div>
+  <button class="btn sec" data-act="report" style="margin:0 0 4px">Create PDF report</button>
   ${ban}
   <div class="card"><h2>${mLong(cm)}</h2><div class="grid2">
     <div class="stat"><div class="lbl">Received</div><div class="val in">${money(t.i)}</div></div>
@@ -249,13 +245,14 @@ function viewLedger(){
   list=list.reverse();
   return `<div class="filters">
     <select id="fm"><option value="all">All months</option>${months.map(m=>`<option value="${m}" ${flt.month===m?'selected':''}>${mLong(m)}</option>`).join('')}</select>
-    <select id="fc"><option value="all">All categories</option>${Object.keys(CATS).filter(k=>all.some(e=>e.cat===k)).map(k=>`<option value="${k}" ${flt.cat===k?'selected':''}>${CATS[k].label}</option>`).join('')}</select></div>
+    <select id="fc"><option value="all">All categories</option>${[...new Set(all.map(e=>e.cat))].map(k=>`<option value="${esc(k)}" ${flt.cat===k?'selected':''}>${esc(catLabel(k))}</option>`).join('')}</select></div>
   <div class="card"><div class="grid2"><div class="stat"><div class="lbl">In</div><div class="val in">${money(ti)}</div></div><div class="stat"><div class="lbl">Out</div><div class="val out">${money(to)}</div></div></div></div>
   <div class="card"><div class="list">${list.length?list.map(x=>entryRow(x.e,x.bal)).join(''):'<div class="empty">Nothing here</div>'}</div></div>`;
 }
 function viewSettings(){
   const s=S.settings;
   const aps=S.apartments.map(a=>`<div class="item" data-act="editapt" data-id="${a.id}"><div class="d"><div class="t">${esc(a.name)}</div><div class="m">${esc(a.floor)}</div></div><div class="a mute">Edit</div></div>`).join('');
+  const cats=S.categories.map(c=>{const n=S.entries.filter(e=>e.cat===c.id).length;return `<div class="item" data-act="editcat" data-id="${esc(c.id)}"><div class="d"><div class="t">${esc(c.label)}</div><div class="m">${n} entr${n===1?'y':'ies'}</div></div><div class="a mute">Edit</div></div>`;}).join('');
   const per=persisted===true?'Protected by the browser':persisted===false?'Not protected (normal browser storage)':'Unknown';
   return `<div class="card"><h2>Building</h2>
     <label>Name shown at the top and on reports</label><input id="s-title" value="${esc(s.title)}">
@@ -265,6 +262,8 @@ function viewSettings(){
     <label>Apartment grid starts at</label><select id="s-gs">${range(addM(curYM(),-60),curYM()).map(m=>`<option value="${m}" ${s.gridStart===m?'selected':''}>${mLong(m)}</option>`).join('')}</select>
     <div class="hint">Changes save automatically.</div></div>
   <div class="card"><h2>Apartments</h2><div class="list">${aps}</div><button class="btn sec" style="margin-top:10px" data-act="addapt">Add apartment</button></div>
+  <div class="card"><h2>Expense categories</h2><div class="list">${cats}</div><button class="btn sec" style="margin-top:10px" data-act="addcat">Add category</button></div>
+  <div class="card"><h2>Reports</h2><p class="small mute" style="margin-top:0">Create a PDF statement to share.</p><button class="btn" data-act="report">Create PDF report</button></div>
   <div class="card"><h2>Backup</h2>
     <p class="small mute" style="margin-top:0">Your data lives only on this phone. A backup file is your safety net: save it to the Files app or iCloud Drive.</p>
     <button class="btn" data-act="backup">Save backup file</button>
@@ -292,7 +291,7 @@ function openAdd(mode){
 function genDesc(cov){return 'Generator Invoice '+MN[+cov.slice(5)-1];}
 function openAddOut(seg){
   openSheet(`<h3>Add</h3>${seg}
-   <label>Category</label><select id="f-cat">${EXP_CATS.map(k=>`<option value="${k}">${CATS[k].label}</option>`).join('')}</select>
+   <label>Category</label><select id="f-cat">${expCats().map(k=>`<option value="${esc(k)}">${esc(catLabel(k))}</option>`).join('')}</select>
    <label>Date paid</label><input id="f-date" type="date" value="${today()}">
    <div id="f-covw"><label>Generator invoice is for</label><select id="f-cov">${monthOpts(addM(curYM(),-1),addM(S.settings.gridStart,-1),addM(curYM(),1))}</select></div>
    <label>Description</label><input id="f-desc" value="">
@@ -312,7 +311,7 @@ function openAddOut(seg){
     const amt=parseFloat($('#f-amt').value),date=$('#f-date').value;
     if(!(amt>0)){$('#f-err').textContent='Enter an amount above 0.';return;}
     if(!date){$('#f-err').textContent='Pick a date.';return;}
-    addEntry({date,kind:'out',cat:cat.value,desc:desc.value.trim()||CATS[cat.value].label,amount:r2(amt),covers:cat.value==='generator'?cov.value:null});
+    addEntry({date,kind:'out',cat:cat.value,desc:desc.value.trim()||catLabel(cat.value),amount:r2(amt),covers:cat.value==='generator'?cov.value:null});
     save();closeSheet();render();toast('Expense saved');
   };
 }
@@ -364,8 +363,8 @@ function openAddApt(seg,preApt,preM){
 function openEdit(id){
   const e=S.entries.find(x=>x.id===id);if(!e)return;
   const locked=['apartment','apt_lump','other_in'].includes(e.cat);
-  openSheet(`<h3>Edit entry</h3><div class="mute small">${esc(CATS[e.cat]?CATS[e.cat].label:e.cat)} &middot; ${e.kind==='in'?'income':'expense'}</div>
-   ${locked?'':`<label>Category</label><select id="e-cat">${EXP_CATS.map(k=>`<option value="${k}" ${e.cat===k?'selected':''}>${CATS[k].label}</option>`).join('')}</select>`}
+  openSheet(`<h3>Edit entry</h3><div class="mute small">${esc(catLabel(e.cat))} &middot; ${e.kind==='in'?'income':'expense'}</div>
+   ${locked?'':`<label>Category</label><select id="e-cat">${(expCats().includes(e.cat)?expCats():[e.cat,...expCats()]).map(k=>`<option value="${esc(k)}" ${e.cat===k?'selected':''}>${esc(catLabel(k))}</option>`).join('')}</select>`}
    <label>Date</label><input id="e-date" type="date" value="${esc(e.date)}">
    <label>Description</label><input id="e-desc" value="${esc(e.desc)}">
    <label>Amount (USD)</label><input id="e-amt" type="number" inputmode="decimal" value="${e.amount}">
@@ -460,10 +459,80 @@ $('#file').addEventListener('change',async ev=>{
     const o=JSON.parse(await f.text());
     if(!valid(o)){alert('This is not a Building Ledger file.');return;}
     if(S&&!confirm(`Replace everything on this phone with this file (${o.entries.length} entries)?`))return;
-    S=o;if(!S.nextSeq)S.nextSeq=Math.max(0,...S.entries.map(e=>e.seq||0))+1;
+    S=ensureCats(o);if(!S.nextSeq)S.nextSeq=Math.max(0,...S.entries.map(e=>e.seq||0))+1;
     save();tab='home';render();toast('Data loaded');
   }catch(e){alert('Could not read this file.');}
 });
+
+/* ---------- categories ---------- */
+function openCat(id){
+  const c=id?S.categories.find(x=>x.id===id):null;
+  const used=c?S.entries.filter(e=>e.cat===c.id).length:0;
+  openSheet(`<h3>${c?'Edit category':'New category'}</h3>
+   <label>Name</label><input id="k-name" value="${esc(c?c.label:'')}" placeholder="e.g. Pest control">
+   <div class="hint">${c?used+' entr'+(used===1?'y uses':'ies use')+' this category. Renaming updates all of them.':'It will appear in the expense list and in reports.'}</div>
+   <div class="warn" id="k-err"></div>
+   <button class="btn" id="k-save" style="margin-top:14px">Save</button>
+   ${c&&c.id!=='other'?'<button class="btn dng" id="k-del">Delete category</button>':''}`);
+  $('#k-save').onclick=()=>{
+    const n=$('#k-name').value.trim();
+    if(!n){$('#k-err').textContent='Enter a name.';return;}
+    if(S.categories.some(x=>x.label.toLowerCase()===n.toLowerCase()&&(!c||x.id!==c.id))||Object.values(SYS_CATS).some(l=>l.toLowerCase()===n.toLowerCase())){$('#k-err').textContent='That name already exists.';return;}
+    if(c)c.label=n;else S.categories.push({id:'c'+uid(),label:n});
+    save();closeSheet();render();toast('Saved');
+  };
+  if(c&&c.id!=='other')$('#k-del').onclick=()=>{
+    if(!confirm('Delete "'+c.label+'"? '+used+' entr'+(used===1?'y moves':'ies move')+' to Other.'))return;
+    S.entries.forEach(e=>{if(e.cat===c.id)e.cat='other';});
+    S.categories=S.categories.filter(x=>x.id!==c.id);save();closeSheet();render();
+  };
+}
+
+/* ---------- report ---------- */
+function periodOf(kind,f,t){
+  const td=today(),y=+td.slice(0,4),cm=td.slice(0,7);
+  if(kind==='month')return {start:cm+'-01',end:td};
+  if(kind==='q')return {start:addM(cm,-2)+'-01',end:td};
+  if(kind==='year')return {start:y+'-01-01',end:td};
+  if(kind==='ly')return {start:(y-1)+'-01-01',end:(y-1)+'-12-31'};
+  if(kind==='all')return {start:S.settings.openingDate,end:td};
+  return {start:f,end:t};
+}
+function openReport(){
+  openSheet(`<h3>Create PDF report</h3><div class="mute small">A statement you can share by WhatsApp or save to Files.</div>
+   <label>Period</label><select id="r-p"><option value="month">This month</option><option value="q">Last 3 months</option><option value="year">This year</option><option value="ly">Last year</option><option value="all">All time</option><option value="custom">Custom range</option></select>
+   <div id="r-cw" style="display:none"><div class="grid2"><div><label>From</label><input id="r-f" type="date" value="${S.settings.openingDate}"></div><div><label>To</label><input id="r-t" type="date" value="${today()}"></div></div></div>
+   <div class="hint" id="r-sum"></div>
+   <label>Include</label>
+   <label class="chk"><input type="checkbox" id="r-grid" checked>Apartment contributions</label>
+   <label class="chk"><input type="checkbox" id="r-cats" checked>Spending by category</label>
+   <label class="chk"><input type="checkbox" id="r-months" checked>Monthly summary</label>
+   <label class="chk"><input type="checkbox" id="r-tx" checked>Transaction list</label>
+   <div class="warn" id="r-err"></div>
+   <button class="btn" id="r-go" style="margin-top:14px">Create PDF</button>`);
+  const sel=$('#r-p'),fi=$('#r-f'),ti=$('#r-t');
+  const upd=()=>{$('#r-cw').style.display=sel.value==='custom'?'block':'none';const p=periodOf(sel.value,fi.value,ti.value);$('#r-sum').textContent=(p.start&&p.end)?fmtDate(p.start)+' to '+fmtDate(p.end):'';$('#r-err').textContent='';};
+  sel.onchange=upd;fi.onchange=upd;ti.onchange=upd;upd();
+  $('#r-go').onclick=async()=>{
+    const err=m=>{$('#r-err').textContent=m;};
+    const p=periodOf(sel.value,fi.value,ti.value);
+    if(!p.start||!p.end){err('Pick both dates.');return;}
+    if(p.start>p.end){err('The start date is after the end date.');return;}
+    if(p.end<S.settings.openingDate){err('Records start on '+fmtDate(S.settings.openingDate)+'. Choose a later period.');return;}
+    const sections={grid:$('#r-grid').checked,cats:$('#r-cats').checked,months:$('#r-months').checked,tx:$('#r-tx').checked};
+    if(!Object.values(sections).some(Boolean)){err('Tick at least one section.');return;}
+    let bytes;
+    try{bytes=BLReport.build(S,{start:p.start,end:p.end,today:today(),sections,catLabel});}
+    catch(e){console.error(e);err('Could not build the report.');return;}
+    const name=(S.settings.title||'Building').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-report-'+today()+'.pdf';
+    const blob=new Blob([bytes],{type:'application/pdf'}),file=new File([blob],name,{type:'application/pdf'});
+    try{
+      if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});}
+      else{const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000);}
+      closeSheet();toast('Report ready');
+    }catch(e){if(e&&e.name!=='AbortError')err('Sharing failed. Try again.');}
+  };
+}
 
 /* ---------- events ---------- */
 const actions={
@@ -476,7 +545,10 @@ const actions={
   addapt:()=>openApt(null),
   backup:()=>doBackup(),
   restore:()=>$('#file').click(),
-  startempty:()=>{S=newState();save();render();}
+  startempty:()=>{S=newState();save();render();},
+  addcat:()=>openCat(null),
+  editcat:t=>openCat(t.dataset.id),
+  report:()=>openReport()
 };
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-act]');if(!t)return;
